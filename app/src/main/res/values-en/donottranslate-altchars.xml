@@ -18,7 +18,7 @@
 */
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="alternates_for_a">áàâãäåāæ</string>
+    <string name="alternates_for_a">áàâäåāæ</string>
     <string name="alternates_for_b"></string>
     <string name="alternates_for_c">çčć¢ĉ</string>
     <string name="alternates_for_d">đ</string>
@@ -32,13 +32,13 @@
     <string name="alternates_for_l">£₤λ</string>
     <string name="alternates_for_m">μ</string>
     <string name="alternates_for_n">ñ</string>
-    <string name="alternates_for_o">9óòôõöōø</string>
+    <string name="alternates_for_o">9óòôöōø</string>
     <string name="alternates_for_p">0π₱</string>
     <string name="alternates_for_q">1</string>
     <string name="alternates_for_r">4</string>
     <string name="alternates_for_s">§ßšŝ</string>
     <string name="alternates_for_t">5</string>
-    <string name="alternates_for_u">7úùûüūŭ</string>
+    <string name="alternates_for_u">7úùûü</string>
     <string name="alternates_for_v"></string>
     <string name="alternates_for_w">2</string>
     <string name="alternates_for_x"></string>
