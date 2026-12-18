@@ -1,12 +1,12 @@
 apply plugin: 'com.android.application'
 
 android {
-    compileSdkVersion = 37
+    compileSdkVersion = 36
     namespace = 'org.pocketworkstation.pckeyboard'
     defaultConfig {
         applicationId = 'org.pocketworkstation.pckeyboard'
         minSdkVersion = 24
-        targetSdkVersion = 37
+        targetSdkVersion = 36
         versionCode = 1042010
         versionName = "1.42.10ak"
         testInstrumentationRunner = "android.support.test.runner.AndroidJUnitRunner"
