@@ -1,0 +1,113 @@
+on:
+  push:
+    branches:
+      - dev
+    tags:
+      - '*'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup JAVA 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'corretto'
+          java-version: 21
+
+      - name: Setup Android - cmdline-tools, SDK/NDK
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+          # 'android' is added to PATH! (Actually in ~/.android/sdk/cmdline-tools/22.0/bin/ )
+
+      - name: Check installed SDK
+        run: |
+          android --no-metrics sdk list
+
+      - name: Compute SDK cache key
+        id: sdk-cache-key
+        run: |
+          SDK=$(grep -oP 'compileSdkVersion\s*=\s*\K[0-9]+' app/build.gradle)
+          [ -z "$SDK" ] && echo "Failed to get compileSdkVersion from app/build.gradle!" && exit 1
+          GRADLE=$(grep -oP 'com.android.tools.build:gradle:\K[0-9.]+' build.gradle)
+          [ -z "$GRADLE" ] && echo "Failed to get gradle version from build.gradle!" && exit 1
+          echo "key=android-sdk-${{ runner.os }}-${SDK}-${GRADLE}" >> "$GITHUB_OUTPUT"
+          # THIS IS QUICK-AND-DIRTY!
+          # - NDK and build-tools versions are not specified - we're using defaults from gradle plugin
+          # - All those versions can be specified in ten different places, so this is for this project only!
+
+      - name: Cache Android SDK/NDK/cmdline-tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}
+          key: ${{ steps.sdk-cache-key.outputs.key }}
+          restore-keys: android-sdk-${{ runner.os }}-
+
+      - name: Cache Gradle and wrapper
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*') }}
+
+      - name: Decode Keystore  # Encode using: base64 -w 0 app/keystore.p12
+        run: |
+          echo "${{ secrets.SIGNING_KEY_STORE_BASE64 }}" | base64 -d > "$GITHUB_WORKSPACE/keystore.p12"
+
+      - name: Build Release APK
+        env:
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/keystore.p12" \
+            -Pandroid.injected.signing.store.password="$SIGNING_STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$SIGNING_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$SIGNING_STORE_PASSWORD"
+          # --no-daemon is useless - still creates a single-use daemon
+
+      - name: Rename APK
+        run: |
+          mv -v app/build/outputs/apk/release/app-release.apk \
+            "app/build/outputs/apk/release/$(basename ${GITHUB_REPOSITORY})_${GITHUB_REF_NAME:-dev}.apk"
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: app/build/outputs/apk/release/
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    permissions:  # Restrict the release job to only "contents" just in case (optional)
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-artifacts
+          path: ./artifacts/
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v3.0.4
+        env:
+          GITHUB_API_URL: ${{ github.api_url }}
+        with:
+          token: ${{ github.token }}
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          files: ./artifacts/*_*.apk
+          # generate_release_notes: true  # Not supported by Gitea!
+          # body_path: NOTES.md
+          prerelease: ${{ !startsWith(github.ref_name, 'v') }}
+          # draft: true  # Save the release as a draft instead of publishing it
