@@ -1,6 +1,13 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 
 buildscript {
+
+    configurations.all {
+        resolutionStrategy {
+            // The latest aapt2 still built without BMI1 tzcnt/lzcnt (unsupported on pre-Haswell CPUs)
+            force 'com.android.tools.build:aapt2:8.11.1-12782657'
+        }
+    }
     
     repositories {
         google()
